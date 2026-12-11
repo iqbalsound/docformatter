@@ -1,0 +1,61 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --onefile --name docfmt --add-data docfmt/assets:docfmt/assets --collect-data docx --collect-data pptx --add-data docfmt/assets/LICENSE.txt:docx/parts --add-data docfmt/assets/LICENSE.txt:pptx/oxml main.py
+      - name: Smoke test the binary
+        run: |
+          ./dist/docfmt samples/content.md -o /tmp/t.docx
+          ./dist/docfmt samples/content.md -o /tmp/t.pptx
+          ./dist/docfmt /tmp/t.docx --analyze > /dev/null
+      - name: Package DEB and RPM
+        run: |
+          sudo apt-get update && sudo apt-get install -y rpm ruby
+          sudo gem install --no-document fpm
+          VER=1.6.0
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then VER=${GITHUB_REF_NAME#v}; fi
+          mkdir -p pkg/usr/bin pkg/usr/share/applications
+          cp dist/docfmt pkg/usr/bin/
+          mkdir -p pkg/usr/share/icons/hicolor/256x256/apps
+          cp docfmt/assets/app256.png pkg/usr/share/icons/hicolor/256x256/apps/docfmt.png
+          printf '[Desktop Entry]\nType=Application\nName=DocFormatter\nExec=docfmt\nIcon=docfmt\nStartupWMClass=Docfmt\nCategories=Office;\n' > pkg/usr/share/applications/docfmt.desktop
+          for t in deb rpm; do
+            extra=(); [[ $t == deb ]] && extra=(--deb-recommends libreoffice)
+            fpm "${extra[@]}" -s dir -t $t -n docformatter -v "$VER" --maintainer "Iqbal Uddin Khan <iqbalsound@yahoo.com>" --license "DocFormatter Educational Use License v1" -C pkg .
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            *.deb
+            *.rpm
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --onefile --windowed --name DocFormatter --icon docfmt/assets/app.ico --add-data docfmt/assets:docfmt/assets --collect-data docx --collect-data pptx --add-data docfmt/assets/LICENSE.txt:docx/parts --add-data docfmt/assets/LICENSE.txt:pptx/oxml main.py
+      - uses: actions/upload-artifact@v4
+        with: {name: windows, path: dist/DocFormatter.exe}
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: out, merge-multiple: true}
+      - uses: softprops/action-gh-release@v2
+        with: {files: "out/**"}

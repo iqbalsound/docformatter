@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DocFormatter Online</title><link rel="icon" href="app256.png">
+<style>
+:root{--bg:#F3F4FA;--card:#fff;--fg:#1C1D2E;--muted:#62647E;--line:#DADCEB;color-scheme:light}
+:root[data-theme=dark]{--bg:#0F1020;--card:#191B33;--fg:#ECEDFA;--muted:#9A9CC0;--line:#2E3157;color-scheme:dark}
+body{margin:0 auto;max-width:960px;padding:16px;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center}header div{flex:1}h1{margin:0;font-size:22px}h2{font-size:16px;margin-top:0}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+textarea,input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+textarea{width:100%;box-sizing:border-box;min-height:130px}button{cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+.go{background:#7C3AED;color:#fff;border:0}small,#status{color:var(--muted)}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--line);padding:4px;text-align:left}td input{width:100%;box-sizing:border-box}
+.scroll{max-height:420px;overflow:auto}pre{max-height:300px;overflow:auto}
+</style></head><body>
+<header><img src="app256.png" width="52" alt=""><div><h1>DocFormatter Online</h1><small>Your files stay in this browser; nothing is uploaded.</small></div>
+<select id="theme" aria-label="Theme"><option>System</option><option>Light</option><option>Dark</option></select></header>
+<p id="status" role="status">Loading Python (first visit takes a while)…</p>
+<section><h2>📄 Template (optional)</h2><input type="file" id="tpl" accept=".docx,.pptx"> <button id="clear">✖ Clear</button></section>
+<section id="fillbox" hidden><h2>✏️ Fill template</h2><p id="summary"></p>
+<textarea id="info" aria-label="Quick fill"></textarea><small>Quick fill: “Name: value”, then optional “# Heading” blocks. Quick fill wins over edited areas.</small>
+<p><input id="filter" placeholder="🔍 Filter areas (marks, Table 1…)"></p>
+<div class="scroll"><table><thead><tr><th>Area</th><th>Top row</th><th>Value</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p><button class="go act" id="fill">▶ Fill and download</button> <button id="json">⬇ Attributes JSON</button></p>
+<details><summary>Template attributes</summary><pre id="report"></pre></details></section>
+<section><h2>✨ Generate from content</h2><p><label>📂 TXT/MD <input type="file" id="txt" accept=".txt,.md"></label></p>
+<textarea id="content" placeholder="Paste text or Markdown (empty gives a sample)"></textarea>
+<p><textarea id="spec" placeholder="Format description (optional, remembered in this browser)"></textarea></p>
+<select id="kind"><option value="docx">DOCX</option><option value="pptx">PPTX</option></select> <button class="go act" id="gen">▶ Generate and download</button></section>
+<p><small>PDF: open the downloaded file in Word or LibreOffice and export, or use the desktop app.<br>
+Copyright (c) 2026 Iqbal Uddin Khan. All rights reserved. <a href="LICENSE">License</a><br>
+Iqbal Uddin Khan · Assistant Professor · DIT | FEST - HU · Program Coordinator, DIT · <a href="mailto:iqbalsound@yahoo.com">iqbalsound@yahoo.com</a></small></p>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script>
+const $=id=>document.getElementById(id);let py,web,tpl="",scan,edits={};
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const dark=matchMedia("(prefers-color-scheme: dark)");
+function theme(){const m=$("theme").value;document.documentElement.dataset.theme=m==="Dark"||(m==="System"&&dark.matches)?"dark":"light";store("theme",m)}
+$("theme").value=store("theme")||"System";$("theme").onchange=theme;dark.onchange=theme;theme();
+$("spec").value=store("spec")||"";$("spec").oninput=()=>store("spec",$("spec").value);
+const say=t=>$("status").textContent=t;
+const buttons=on=>{document.querySelectorAll(".act").forEach(b=>b.disabled=!on);$("tpl").disabled=!on};
+function download(data,name){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+async function run(label,fn){buttons(false);say(label+"…");await new Promise(r=>setTimeout(r,50));
+ try{await fn();say("Done")}catch(e){say("Error: "+e.message.trim().split("\n").pop())}buttons(true)}
+function clear(){tpl="";scan=null;edits={};$("tpl").value="";$("fillbox").hidden=true}
+$("clear").onclick=clear;
+function rows(){const q=$("filter").value.toLowerCase();$("rows").replaceChildren();
+ for(const a of scan.areas){const label=`${a.group} · ${a.where}`;
+  if(q&&!`${label} ${a.header} ${a.kind} ${edits[a.id]??a.value}`.toLowerCase().includes(q))continue;
+  const tr=$("rows").insertRow();tr.insertCell().textContent=label;tr.insertCell().textContent=a.header;
+  const i=document.createElement("input");i.value=edits[a.id]??a.value;
+  i.oninput=()=>{i.value===a.value?delete edits[a.id]:edits[a.id]=i.value};tr.insertCell().append(i)}}
+$("filter").oninput=rows;
+$("tpl").onchange=()=>{const f=$("tpl").files[0];if(!f)return;run("Analysing template",async()=>{
+ const ext=f.name.split(".").pop().toLowerCase();const path="/tmp/template."+ext;
+ py.FS.writeFile(path,new Uint8Array(await f.arrayBuffer()));
+ try{scan=JSON.parse(web.scan(path))}catch(e){clear();throw e}
+ tpl=path;edits={};$("kind").value=ext;$("fillbox").hidden=false;$("summary").textContent=scan.summary;
+ $("report").textContent=scan.report;$("info").value=scan.fields.map(n=>n+": ").join("\n");rows()})};
+$("json").onclick=()=>download(JSON.stringify(scan.data,null,2),"attributes.json");
+$("fill").onclick=()=>run("Filling",async()=>{const ext=tpl.split(".").pop(),out="/tmp/filled."+ext;
+ const [,missing]=JSON.parse(web.save(tpl,JSON.stringify(edits),$("info").value,out));
+ download(py.FS.readFile(out),"filled."+ext);if(missing.length)alert("Not found: "+missing.join(", "))});
+$("txt").onchange=async()=>{const f=$("txt").files[0];if(f)$("content").value=await f.text()};
+$("kind").onchange=()=>{if(tpl&&!tpl.endsWith($("kind").value))clear()};
+$("gen").onclick=()=>run("Generating",async()=>{const out="/tmp/out."+$("kind").value;
+ web.generate($("content").value,out,$("spec").value,tpl);download(py.FS.readFile(out),"document."+$("kind").value)});
+(async()=>{buttons(false);try{
+ py=await loadPyodide();await py.loadPackage(["lxml","pillow","micropip"]);
+ await py.pyimport("micropip").install(["python-docx==1.1.2","python-pptx==1.0.2"]);
+ const r=await fetch("docfmt.zip");if(!r.ok)throw new Error("docfmt.zip missing");
+ py.unpackArchive(await r.arrayBuffer(),"zip");web=py.pyimport("docfmt.web");buttons(true);say("Ready")
+}catch(e){say("Could not start: "+e.message)}})();
+</script></body></html>

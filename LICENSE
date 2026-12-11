@@ -1,0 +1,29 @@
+DocFormatter - Educational Use License (v1)
+
+Copyright (c) 2026 Iqbal Uddin Khan, Assistant Professor, DIT | FEST - HU.
+All rights reserved.
+
+1. Permission. The author grants students and staff taking or teaching the courses
+   at DIT | HU permission, free of charge, to install, run and copy this software
+   ("the Software") for learning, teaching and assessment.
+
+2. Redistribution. You may redistribute the unmodified Software (installers or source)
+   for non-commercial educational purposes, provided that this notice and the author's
+   name are kept intact.
+
+3. Modification and commercial use. Modified versions, derivative works, public
+   redistribution of modified versions, and any commercial use require the prior written
+   permission of the author.
+
+4. Your work. Documents, presentations and data files that you generate with the
+   Software belong to you.
+
+5. Third-party software. The Software is built with Python (PSF License) and Tcl/Tk
+   (Tcl/Tk License), and uses python-docx (MIT), python-pptx (MIT), lxml (BSD),
+   Pillow (MIT-CMU), XlsxWriter (BSD) and typing_extensions (PSF). Installers are
+   built with PyInstaller (GPL with bootloader exception). Each remains under its own
+   license and the copyright of its authors.
+
+6. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED. Check generated documents before use. IN NO EVENT SHALL THE AUTHOR BE
+   LIABLE FOR ANY CLAIM OR DAMAGES ARISING FROM USE OF THE SOFTWARE.

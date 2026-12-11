@@ -1,0 +1,7 @@
+Page A4. All tables fit to page width.
+Regular Text Aptos 12 - Justified
+Headings Aptos 14, 16 and 18 - Justified
+Codes and Configs Aptos Mono 12 - Left
+Header space 0.3 font Aptos 9 Right Aligned
+Footer space 0.3 font Aptos 09 Page number out of Page
+Margins Top 0.3 Bottom 0.3 Right 0.3 and Left 0.7
